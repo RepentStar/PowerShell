@@ -7,16 +7,38 @@
 ## 安装模块
 
 ```powershell
-Install-Module -Name PSReadLine
-Install-Module -Name CompletionPredictor
-Install-Module -Name Terminal-Icons
-Install-Module -Name PSCompletions
-Install-Module -Name PSFzf
+Install-Module -Name PSReadLine -Scope CurrentUser
+Install-Module -Name Terminal-Icons -Scope CurrentUser
+Install-Module -Name PSCompletions -Scope CurrentUser
+Install-Module -Name PSFzf -Scope CurrentUser
 ```
 
 ## 依赖外部程序
 
-fd fzf zoxide ...
+| 程序 | 用途 |
+| --- | --- |
+| `starship` | 提示符 |
+| `zoxide` | 目录跳转 |
+| `fd`、`fzf` | PSFzf 文件选择和历史搜索 |
+| `nvim` | `nv` 别名 |
+| `bat` | 文件查看及参数补全 |
+| `yazi` | `y` 目录跳转函数 |
+| `onomedit` | 批量重命名及参数补全 |
+| Visual Studio C++ 工作负载 | `Enter-DevEnv` |
+| Windows 桌面版 Microsoft Office | `Convert-OfficeToPdf` |
+| `nvidia-smi` | `Get-GpuUsage` 的 NVIDIA 整卡信息，可选 |
+
+交互终端中的 PSReadLine 历史预测已启用。`Ctrl+T` 和 `Ctrl+R` 由 PSFzf 提供。
+
+## 已验证环境
+
+| 组件 | 版本 |
+| --- | --- |
+| PowerShell | 7.6.9 |
+| PSReadLine | 2.4.5 |
+| Terminal-Icons | 0.11.0 |
+| PSFzf | 2.7.12 |
+| PSCompletions | 8.0.6 |
 
 ## 自适应 `ls` 显示
 

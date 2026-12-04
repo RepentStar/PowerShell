@@ -1,4 +1,5 @@
 function reload {
+    $managedCommandsBefore = $global:PowerShellProfileManagedCommands
     $functionsBefore = @{}
     Get-ChildItem Function:\ | ForEach-Object { $functionsBefore[$_.Name] = $_.Definition }
 
@@ -6,6 +7,20 @@ function reload {
     Get-ChildItem Alias:\ | ForEach-Object { $aliasesBefore[$_.Name] = $_.Definition }
 
     . $PROFILE
+
+    $managedCommandsAfter = $global:PowerShellProfileManagedCommands
+    if ($managedCommandsBefore -and $managedCommandsAfter) {
+        foreach ($name in @($managedCommandsBefore.Functions)) {
+            if ($name -notin @($managedCommandsAfter.Functions)) {
+                Remove-Item -LiteralPath "Function:\$name" -Force -ErrorAction Ignore
+            }
+        }
+        foreach ($name in @($managedCommandsBefore.Aliases)) {
+            if ($name -notin @($managedCommandsAfter.Aliases)) {
+                Remove-Alias -Name $name -Scope Global -Force -ErrorAction Ignore
+            }
+        }
+    }
 
     # Dot-sourcing inside a function body defines the loaded commands in this
     # function's scope, where they are discarded once reload returns. Promote

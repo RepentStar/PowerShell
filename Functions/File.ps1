@@ -1,9 +1,9 @@
 function File {
     param(
         [Parameter(Mandatory=$true, Position=0, ValueFromPipeline=$true)]
-        [string]$file
+        [string]$LiteralPath
     )
     process {
-        Get-Item -Path $file | Format-List *
+        Get-Item -LiteralPath $LiteralPath | Format-List *
     }
 }

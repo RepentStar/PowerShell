@@ -192,6 +192,10 @@ function Get-AdaptiveChildItem {
         return
     }
 
+    if ($Name) {
+        return $items
+    }
+
     if ($Long -or $AllLong -or $items.Count -le $global:AdaptiveLsCompactThreshold) {
         $items | Format-Table
     } else {

@@ -4,6 +4,11 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $utf8NoBom
 $global:OutputEncoding = $utf8NoBom
 
+$profileFunctionsBefore = @{}
+Get-ChildItem Function:\ | ForEach-Object { $profileFunctionsBefore[$_.Name] = $_ }
+$profileAliasesBefore = @{}
+Get-ChildItem Alias:\ | ForEach-Object { $profileAliasesBefore[$_.Name] = $_ }
+
 # Remove build in Alias
 @(
     'rm', 'rmdir', 'mv', 'cp', 'cat', 'curl', 'wget',
@@ -23,49 +28,74 @@ function ...  { Set-Location ../.. }
 function .... { Set-Location ../../.. }
 
 # starship
-Invoke-Expression (&starship init powershell)
+if (Get-Command starship -ErrorAction SilentlyContinue) {
+    Invoke-Expression (&starship init powershell)
+} else {
+    Write-Warning 'starship not found. Skipping prompt setup.'
+}
 
 # zoxide
-Invoke-Expression (& { (zoxide init powershell | Out-String) })
-
-# auto suggestions
-Import-Module PSReadLine
-Import-Module CompletionPredictor
-
-# Custom Module
-Import-Module Terminal-Icons
-Import-Module PSFzf
-
-# Option
-Set-PSReadLineOption -BellStyle None -EditMode Windows
-# ListView reads the console width and requires a terminal with VT support.
-if ($env:TERM -ne 'dumb' -and $Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected) {
-    Set-PSReadLineOption -PredictionViewStyle ListView
+if (Get-Command zoxide -ErrorAction SilentlyContinue) {
+    Invoke-Expression (& { (zoxide init powershell | Out-String) })
+} else {
+    Write-Warning 'zoxide not found. Skipping directory navigation setup.'
 }
-Set-PSReadLineKeyHandler -Key 'Ctrl+z' -Function Undo
-Set-PSReadLineOption -Colors @{
-    Parameter       = '#98FB98'
+
+# Command-line editing and history predictions
+try {
+    Import-Module PSReadLine -ErrorAction Stop
+} catch {
+    Write-Warning "Failed to load PSReadLine: $($_.Exception.Message)"
+}
+
+# Custom modules
+foreach ($moduleName in 'Terminal-Icons', 'PSFzf') {
+    try {
+        Import-Module $moduleName -ErrorAction Stop
+    } catch {
+        Write-Warning "Failed to load ${moduleName}: $($_.Exception.Message)"
+    }
+}
+
+# PSReadLine options
+$psReadLineAvailable = [bool](Get-Command Set-PSReadLineOption -ErrorAction SilentlyContinue)
+if ($psReadLineAvailable) {
+    Set-PSReadLineOption -BellStyle None -EditMode Windows
+    # Prediction and ListView require a terminal with VT support.
+    if ($env:TERM -ne 'dumb' -and $Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected) {
+        Set-PSReadLineOption -PredictionSource History -PredictionViewStyle ListView
+    }
+    Set-PSReadLineKeyHandler -Key 'Ctrl+z' -Function Undo
+    Set-PSReadLineOption -Colors @{
+        Parameter = '#98FB98'
+    }
 }
 
 # 开启 Ctrl+T（路径）和 Ctrl+R（历史）
-Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+if ($psReadLineAvailable -and (Get-Command Set-PsFzfOption -ErrorAction SilentlyContinue)) {
+    Set-PsFzfOption -PSReadlineChordProvider 'Ctrl+t' -PSReadlineChordReverseHistory 'Ctrl+r'
+}
 
 # Import after setting EditMode because Set-PSReadLineOption resets key bindings.
-Import-Module PSCompletions
+try {
+    Import-Module PSCompletions -ErrorAction Stop
+} catch {
+    Write-Warning "Failed to load PSCompletions: $($_.Exception.Message)"
+}
 
 # 用 fd 生成递归文件列表：更快，自动尊重 .gitignore、跳过 .git
 $env:FZF_CTRL_T_COMMAND = 'fd --type f --hidden --follow --exclude .git'
 
 # Autocomplete
-. "$HOME\Documents\PowerShell\Completions\_bat.ps1"
-. "$HOME\Documents\PowerShell\Completions\_fd.ps1"
-. "$HOME\Documents\PowerShell\Completions\_zoxide.ps1"
-. "$HOME\Documents\PowerShell\Completions\_onomedit.ps1"
-
-. "$HOME\Documents\PowerShell\Completions\psc_onomedit.ps1"
+$completionsDir = Join-Path $PSScriptRoot 'Completions'
+. (Join-Path $completionsDir '_bat.ps1')
+. (Join-Path $completionsDir '_fd.ps1')
+. (Join-Path $completionsDir '_zoxide.ps1')
+. (Join-Path $completionsDir '_onomedit.ps1')
+. (Join-Path $completionsDir 'psc_onomedit.ps1')
 
 # Function
-$functionsDir = "$HOME\Documents\PowerShell\Functions"
+$functionsDir = Join-Path $PSScriptRoot 'Functions'
 if (-not (Test-Path $functionsDir)) {
     Write-Warning "Functions directory not found: $functionsDir"
 } else {
@@ -77,3 +107,32 @@ if (-not (Test-Path $functionsDir)) {
         }
     }
 }
+
+$profileFunctions = @(
+    Get-ChildItem Function:\ | Where-Object {
+        $isProfileFunction = $_.ScriptBlock.File -and (
+            $_.ScriptBlock.File -eq $PROFILE -or
+            $_.ScriptBlock.File.StartsWith(
+                $functionsDir + [IO.Path]::DirectorySeparatorChar,
+                [StringComparison]::OrdinalIgnoreCase
+            )
+        )
+        $isProfileFunction -and (
+            -not $profileFunctionsBefore.ContainsKey($_.Name) -or
+            -not [object]::ReferenceEquals($profileFunctionsBefore[$_.Name], $_)
+        )
+    } | ForEach-Object Name
+)
+$profileAliases = @(
+    Get-ChildItem Alias:\ | Where-Object {
+        -not $_.Source -and (
+            -not $profileAliasesBefore.ContainsKey($_.Name) -or
+            -not [object]::ReferenceEquals($profileAliasesBefore[$_.Name], $_)
+        )
+    } | ForEach-Object Name
+)
+$global:PowerShellProfileManagedCommands = @{
+    Functions = $profileFunctions
+    Aliases   = $profileAliases
+}
+Remove-Variable profileFunctionsBefore, profileAliasesBefore, profileFunctions, profileAliases -ErrorAction Ignore
