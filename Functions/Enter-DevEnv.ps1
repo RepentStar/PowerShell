@@ -5,6 +5,10 @@ function Enter-DevEnv {
         return
     }
     $vsPath = & $vswhere -latest -products * -property installationPath
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "vswhere exited with code $LASTEXITCODE."
+        return
+    }
     if (-not $vsPath) {
         Write-Warning "No Visual Studio installation found."
         return

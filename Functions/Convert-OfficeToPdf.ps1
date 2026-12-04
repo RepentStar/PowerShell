@@ -111,6 +111,7 @@ function Convert-OfficeToPdf {
     }
 
     $apps = @{}
+    $failedFiles = @()
 
     try {
         foreach ($job in $jobs) {
@@ -224,6 +225,9 @@ function Convert-OfficeToPdf {
                 }
             }
 
+            if ($result.Status -eq 'Failed') {
+                $failedFiles += $job.File
+            }
             $result
         }
     } finally {
@@ -249,5 +253,9 @@ function Convert-OfficeToPdf {
                 Release-OfficeComObject $app
             }
         }
+    }
+
+    if ($failedFiles.Count -gt 0) {
+        Write-Error "有 $($failedFiles.Count) 个文件导出 PDF 失败：$($failedFiles -join '; ')"
     }
 }
