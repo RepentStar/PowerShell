@@ -91,7 +91,6 @@ $completionsDir = Join-Path $PSScriptRoot 'Completions'
 . (Join-Path $completionsDir '_bat.ps1')
 . (Join-Path $completionsDir '_fd.ps1')
 . (Join-Path $completionsDir '_zoxide.ps1')
-. (Join-Path $completionsDir '_onomedit.ps1')
 . (Join-Path $completionsDir 'psc_onomedit.ps1')
 
 # Function
