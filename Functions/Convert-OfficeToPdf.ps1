@@ -3,16 +3,18 @@ function Convert-OfficeToPdf {
     .SYNOPSIS
         在 Windows 桌面版 Office 中批量导出 PDF
     .PARAMETER Path
-        要扫描的文件系统目录，按字面值解释
+        要转换的 Office 文件，或要扫描的文件系统目录，按字面值解释
     .PARAMETER Filter
         文件名通配符，例如 *.doc? 或 报告_*.xlsx
     .PARAMETER OutputDir
-        PDF 输出根目录；保留相对于 Path 的子目录结构
+        PDF 输出根目录；目录输入保留相对于 Path 的子目录结构
         不指定时，PDF 写在源文件旁边
     .PARAMETER Recurse
         扫描子目录
     .PARAMETER Force
         允许替换已有 PDF，不解决多个源文件映射到同一目标的冲突
+    .EXAMPLE
+        Convert-OfficeToPdf -Path 'D:\docs\报告.docx' -OutputDir 'D:\pdf'
     .EXAMPLE
         Convert-OfficeToPdf -Path 'D:\docs' -Recurse -OutputDir 'D:\pdf' -WhatIf
     #>
@@ -37,11 +39,15 @@ function Convert-OfficeToPdf {
     }
 
     $root = Get-Item -LiteralPath $Path -ErrorAction Stop
-    if ($root -isnot [System.IO.DirectoryInfo]) {
-        throw "Path 必须是文件系统目录：$Path"
+    if ($root -is [System.IO.DirectoryInfo]) {
+        $rootPrefix = $root.FullName.TrimEnd([char[]]@('\', '/')) + '\'
+        $files = Get-ChildItem -LiteralPath $root.FullName -File -Recurse:$Recurse -ErrorAction Stop
+    } elseif ($root -is [System.IO.FileInfo]) {
+        $rootPrefix = $root.DirectoryName.TrimEnd([char[]]@('\', '/')) + '\'
+        $files = $root
+    } else {
+        throw "Path 必须是文件系统目录或文件：$Path"
     }
-
-    $rootPrefix = $root.FullName.TrimEnd([char[]]@('\', '/')) + '\'
     $outRoot = $null
     if ($PSBoundParameters.ContainsKey('OutputDir')) {
         $provider = $null
@@ -60,7 +66,7 @@ function Convert-OfficeToPdf {
     }
 
     $jobs = @(
-        Get-ChildItem -LiteralPath $root.FullName -File -Recurse:$Recurse -ErrorAction Stop |
+        $files |
             Where-Object {
                 $_.Name -like $Filter -and
                 -not $_.Name.StartsWith('~$') -and
