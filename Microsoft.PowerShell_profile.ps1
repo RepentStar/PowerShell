@@ -27,19 +27,38 @@ function ..   { Set-Location .. }
 function ...  { Set-Location ../.. }
 function .... { Set-Location ../../.. }
 
-# starship
-if (Get-Command starship -ErrorAction SilentlyContinue) {
-    Invoke-Expression (&starship init powershell)
-} else {
-    Write-Warning 'starship not found. Skipping prompt setup.'
+# starship / zoxide: dot-source cached init output instead of spawning the exe
+# twice per startup. Cache is keyed on the exe's LastWriteTimeUtc, so a tool
+# upgrade regenerates it automatically on the next launch.
+$profileCacheDir = Join-Path $env:LOCALAPPDATA 'pwsh-profile-cache'
+if (-not (Test-Path $profileCacheDir)) {
+    $null = New-Item -ItemType Directory -Path $profileCacheDir
 }
-
-# zoxide
-if (Get-Command zoxide -ErrorAction SilentlyContinue) {
-    Invoke-Expression (& { (zoxide init powershell | Out-String) })
-} else {
-    Write-Warning 'zoxide not found. Skipping directory navigation setup.'
+foreach ($profileTool in @(
+    @{ Name = 'starship'; InitArgs = @('init', 'powershell', '--print-full-init') }
+    @{ Name = 'zoxide';   InitArgs = @('init', 'powershell') }
+)) {
+    $profileToolCmd = Get-Command $profileTool.Name -CommandType Application -ErrorAction SilentlyContinue
+    if (-not $profileToolCmd) {
+        Write-Warning "$($profileTool.Name) not found. Skipping its setup."
+        continue
+    }
+    $profileToolExe = $profileToolCmd.Source
+    $profileCacheFile = Join-Path $profileCacheDir ("{0}_{1}.ps1" -f $profileTool.Name, (Get-Item $profileToolExe).LastWriteTimeUtc.Ticks)
+    if (-not (Test-Path $profileCacheFile)) {
+        $profileInitOutput = & $profileToolExe @($profileTool.InitArgs) | Out-String
+        if ([string]::IsNullOrWhiteSpace($profileInitOutput)) {
+            Write-Warning "$($profileTool.Name) init produced no output. Skipping its setup."
+            continue
+        }
+        Set-Content -Path $profileCacheFile -Value $profileInitOutput -Encoding utf8NoBOM
+        Get-ChildItem -Path $profileCacheDir -Filter "$($profileTool.Name)_*.ps1" |
+            Where-Object FullName -ne $profileCacheFile |
+            Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    . $profileCacheFile
 }
+Remove-Variable profileTool, profileToolCmd, profileToolExe, profileCacheFile, profileInitOutput -ErrorAction Ignore
 
 # Command-line editing and history predictions
 try {
@@ -49,11 +68,24 @@ try {
 }
 
 # Custom modules
-foreach ($moduleName in 'Terminal-Icons', 'PSFzf') {
-    try {
-        Import-Module $moduleName -ErrorAction Stop
-    } catch {
-        Write-Warning "Failed to load ${moduleName}: $($_.Exception.Message)"
+try {
+    Import-Module PSFzf -ErrorAction Stop
+} catch {
+    Write-Warning "Failed to load PSFzf: $($_.Exception.Message)"
+}
+
+# Terminal-Icons costs ~370ms to import; defer it until the shell is idle so
+# startup stays fast. Icons apply to output rendered after the import.
+if (-not (Get-Module Terminal-Icons)) {
+    Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue |
+        Unregister-Event -ErrorAction SilentlyContinue
+    $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action {
+        Unregister-Event -SubscriptionId $EventSubscriber.SubscriptionId
+        try {
+            Import-Module Terminal-Icons -Global -ErrorAction Stop
+        } catch {
+            Write-Warning "Failed to load Terminal-Icons: $($_.Exception.Message)"
+        }
     }
 }
 
