@@ -3,7 +3,7 @@
 # 用法: 配合 PSCompletions 模块（候选带 tip 提示）。把本脚本存为独立文件后在
 #       $PROFILE 中 . 加载，或按 PSCompletions 的做法放置为补全文件。
 
-Register-ArgumentCompleter -CommandName onomedit, onomedit.exe -ScriptBlock {
+Register-ArgumentCompleter -CommandName onomedit, onomedit.exe, onomedit-cli, onomedit-cli.exe -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
 
     [Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.Utf8Encoding]::new()
@@ -93,8 +93,14 @@ Register-ArgumentCompleter -CommandName onomedit, onomedit.exe -ScriptBlock {
     switch ($cmd) {
         ''           { $candidates = $commands }
         'rename'     { $candidates = $renameOpts }
-        'restore'    { $candidates = @(@{ name='--all'; tip='恢复全部历史' }, @{ name='--partial'; tip='用编辑器筛选日志行' }) }
-        'history'    { $candidates = @(@{ name='--all'; tip='查看全部历史' }) }
+        'restore'    { $candidates = @(@{ name='--all'; tip='恢复全部历史' }, @{ name='--partial'; tip='用编辑器筛选日志行' }, @{ name='--yes'; tip='跳过恢复确认' }) }
+        'history'    {
+            if ($tokens.Count -gt 2 -and $tokens[2] -eq 'clear') {
+                $candidates = @(@{ name='--yes'; tip='跳过清空确认' })
+            } else {
+                $candidates = @(@{ name='--all'; tip='查看全部历史' }, @{ name='clear'; tip='清空历史' })
+            }
+        }
         'config'     { $candidates = @(@{ name='set'; tip='设置配置项' }, @{ name='set-editor'; tip='设置编辑器' }, @{ name='reset'; tip='重置默认配置' }) }
         'completion' { $candidates = @(
             @{ name='bash'; tip='生成 bash 补全' }
