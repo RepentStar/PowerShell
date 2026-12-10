@@ -77,16 +77,27 @@ try {
 # Terminal-Icons costs ~370ms to import; defer it until the shell is idle so
 # startup stays fast. Icons apply to output rendered after the import.
 if (-not (Get-Module Terminal-Icons)) {
-    Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle -ErrorAction SilentlyContinue |
-        Unregister-Event -ErrorAction SilentlyContinue
-    $null = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action {
+    if ($global:PowerShellProfileTerminalIconsSubscriptionId) {
+        Unregister-Event -SubscriptionId $global:PowerShellProfileTerminalIconsSubscriptionId -ErrorAction SilentlyContinue
+        $global:PowerShellProfileTerminalIconsSubscriptionId = $null
+    }
+    $terminalIconsIdleJob = Register-EngineEvent -SourceIdentifier PowerShell.OnIdle -Action {
         Unregister-Event -SubscriptionId $EventSubscriber.SubscriptionId
+        if ($global:PowerShellProfileTerminalIconsSubscriptionId -eq $EventSubscriber.SubscriptionId) {
+            $global:PowerShellProfileTerminalIconsSubscriptionId = $null
+        }
         try {
             Import-Module Terminal-Icons -Global -ErrorAction Stop
         } catch {
             Write-Warning "Failed to load Terminal-Icons: $($_.Exception.Message)"
         }
     }
+    $terminalIconsIdleSubscriber = Get-EventSubscriber -SourceIdentifier PowerShell.OnIdle |
+        Where-Object Action -EQ $terminalIconsIdleJob |
+        Select-Object -First 1
+    $global:PowerShellProfileTerminalIconsSubscriptionId = $terminalIconsIdleSubscriber.SubscriptionId
+    Remove-Variable terminalIconsIdleJob
+    Remove-Variable terminalIconsIdleSubscriber
 }
 
 # PSReadLine options
