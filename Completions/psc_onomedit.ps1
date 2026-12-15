@@ -31,7 +31,7 @@ Register-ArgumentCompleter -CommandName onomedit, onomedit.exe, onomedit-cli, on
     # 值型选项 -> 取值候选（带 tip）
     $valueMap = @{
         '--path-type' = @(
-            @{ name='full'; tip='完整路径' },
+            @{ name='full'; tip='相对当前位置的完整路径' },
             @{ name='name'; tip='完整文件名' },
             @{ name='stem'; tip='不含扩展名' },
             @{ name='ext'; tip='仅扩展名' }
@@ -64,6 +64,7 @@ Register-ArgumentCompleter -CommandName onomedit, onomedit.exe, onomedit-cli, on
     $renameOpts = @(
         @{ name='--dry-run'; tip='预览不执行' }
         @{ name='--no-editor'; tip='跳过编辑器直接重命名' }
+        @{ name='--no-gitignore'; tip='包含 Git 忽略的路径' }
         @{ name='--absolute'; tip='使用绝对路径编辑（仅适用于 full）' }
         @{ name='--multi-tab'; tip='多标签编辑器适配' }
         @{ name='--reverse'; tip='反转排序顺序' }

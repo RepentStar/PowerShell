@@ -33,7 +33,7 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
           }
       }
       if ($cmd -eq 'config' -and $tokens.Count -gt 2 -and $tokens[2] -eq 'set') {
-          'apply_rules auto_rules editor editor_alt editor_timeout enable_auto_rules enable_envvars exclude.dirs exclude.files exclude.hidden exclude.readonly exclude.symlinks exclude.system exit_after expand_subdirs language multi_tab open_editor path_type preview.diff preview.distance safety.sanitize shell_props skip_confirmation sort_by sort_reverse subdirs_depth temp_dir version'.Split(' ') | Where-Object { $_ -like "$wordToComplete*" } |
+          'apply_rules auto_rules editor editor_alt editor_timeout enable_auto_rules enable_envvars exclude.dirs exclude.files exclude.hidden exclude.readonly exclude.symlinks exclude.system exit_after expand_subdirs language multi_tab open_editor path_type preview.diff preview.distance respect_gitignore safety.sanitize shell_props skip_confirmation sort_by sort_reverse subdirs_depth temp_dir version'.Split(' ') | Where-Object { $_ -like "$wordToComplete*" } |
               ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
           return
       }
@@ -47,7 +47,7 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
       switch ($cmd) {
           '' { $candidates = $cmds }
           'rename' {
-              $candidates = '--dry-run','--no-editor','--absolute','--multi-tab','--reverse','-r','--recursive',
+            $candidates = '--dry-run','--no-editor','--no-gitignore','--absolute','--multi-tab','--reverse','-r','--recursive',
                   '--timeout','--depth','--sort-by','--exclude','--path-type'
           }
           'restore' { $candidates = '--all','--partial','--yes' }
