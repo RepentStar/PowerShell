@@ -60,6 +60,14 @@ foreach ($profileTool in @(
 }
 Remove-Variable profileTool, profileToolCmd, profileToolExe, profileCacheFile, profileInitOutput -ErrorAction Ignore
 
+# Codex can leave Win32 key reports enabled. Starship saves the command's
+# status before running this hook, so the reset cannot hide a failed command.
+function Invoke-Starship-PreCommand {
+    if ($env:WT_SESSION -and $Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected) {
+        [Console]::Write("`e[?9001l")
+    }
+}
+
 # Command-line editing and history predictions
 try {
     Import-Module PSReadLine -ErrorAction Stop
