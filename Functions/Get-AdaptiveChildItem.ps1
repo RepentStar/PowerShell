@@ -133,6 +133,118 @@ function Format-AdaptiveLsCompact {
     }
 }
 
+function Format-AdaptiveLsSize {
+    [CmdletBinding(DefaultParameterSetName = 'Item')]
+    param(
+        [Parameter(Mandatory, Position = 0, ParameterSetName = 'Item')]
+        [IO.FileSystemInfo] $Item,
+
+        [Parameter(Mandatory, ParameterSetName = 'RawLength')]
+        [long] $Length,
+
+        [switch] $Bytes
+    )
+
+    if ($PSCmdlet.ParameterSetName -eq 'Item') {
+        if ($Item -isnot [IO.FileInfo]) {
+            return ''
+        }
+
+        try {
+            $Length = $Item.Length
+        } catch {
+            return ''
+        }
+    }
+
+    if ($Bytes) {
+        return [string] $Length
+    }
+
+    if ($Length -lt 1024) {
+        return '{0:0}B' -f $Length
+    }
+
+    $units = @('K', 'M', 'G', 'T', 'P', 'E')
+    $value = [double] $Length / 1024
+    $unitIndex = 0
+
+    while ($unitIndex -lt ($units.Length - 1)) {
+        $rounded = if ($value -lt 10) {
+            [Math]::Round($value, 1, [MidpointRounding]::AwayFromZero)
+        } else {
+            [Math]::Round($value, 0, [MidpointRounding]::AwayFromZero)
+        }
+
+        if ($rounded -lt 1024) {
+            break
+        }
+
+        $value /= 1024
+        $unitIndex++
+    }
+
+    if ($value -lt 10) {
+        $rounded = [Math]::Round($value, 1, [MidpointRounding]::AwayFromZero)
+        if ($rounded -lt 10) {
+            return '{0:0.#}{1}' -f $rounded, $units[$unitIndex]
+        }
+    }
+
+    '{0:0}{1}' -f [Math]::Round($value, 0, [MidpointRounding]::AwayFromZero), $units[$unitIndex]
+}
+
+function Format-AdaptiveLsTable {
+    param(
+        [Parameter(Mandatory)][object[]] $InputObject,
+        [switch] $Bytes
+    )
+
+    foreach ($item in $InputObject) {
+        if ($item -isnot [IO.FileSystemInfo]) {
+            $InputObject | Format-Table
+            return
+        }
+    }
+
+    $terminalIcons = Get-Command Terminal-Icons\Format-TerminalIcons -ErrorAction Ignore
+    $showBytes = [bool] $Bytes
+
+    $InputObject | Format-Table -Wrap -Property @(
+        @{
+            Name       = 'Mode'
+            Width      = 7
+            Alignment  = 'Left'
+            Expression = { $_.Mode }
+        }
+        @{
+            Name       = 'LastWriteTime'
+            Width      = 22
+            Alignment  = 'Right'
+            Expression = { '{0,10}  {1,8}' -f $_.LastWriteTime.ToString('d'), $_.LastWriteTime.ToString('t') }
+        }
+        @{
+            Name       = 'Length'
+            Width      = if ($showBytes) { 14 } else { 8 }
+            Alignment  = 'Right'
+            Expression = { Format-AdaptiveLsSize -Item $_ -Bytes:$showBytes }
+        }
+        @{
+            Name       = 'Name'
+            Expression = {
+                if ($terminalIcons) {
+                    Terminal-Icons\Format-TerminalIcons $_
+                } else {
+                    $_.Name
+                }
+            }
+        }
+    ) -GroupBy @{
+        Name       = 'Directory'
+        Expression = { ' ' + ($_.PSParentPath -replace '^Microsoft\.PowerShell\.Core\\FileSystem::', '') }
+    }
+}
+
 function Get-AdaptiveChildItem {
     [CmdletBinding(DefaultParameterSetName = 'Items')]
     param(
@@ -164,6 +276,8 @@ function Get-AdaptiveChildItem {
         [Alias('al', 'la')]
         [switch] $AllLong,
 
+        [switch] $Bytes,
+
         [switch] $Name,
         [System.Management.Automation.FlagsExpression[System.IO.FileAttributes]] $Attributes,
         [switch] $FollowSymlink,
@@ -180,6 +294,7 @@ function Get-AdaptiveChildItem {
     }
     [void] $childItemParameters.Remove('Long')
     [void] $childItemParameters.Remove('AllLong')
+    [void] $childItemParameters.Remove('Bytes')
 
     if ($AllLong) {
         $childItemParameters.Force = $true
@@ -196,8 +311,8 @@ function Get-AdaptiveChildItem {
         return $items
     }
 
-    if ($Long -or $AllLong -or $items.Count -le $global:AdaptiveLsCompactThreshold) {
-        $items | Format-Table
+    if ($Long -or $AllLong -or $Bytes -or $items.Count -le $global:AdaptiveLsCompactThreshold) {
+        Format-AdaptiveLsTable -InputObject $items -Bytes:$Bytes
     } else {
         Format-AdaptiveLsCompact -InputObject $items
     }
