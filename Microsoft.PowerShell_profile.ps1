@@ -3,6 +3,8 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 [Console]::InputEncoding = $utf8NoBom
 [Console]::OutputEncoding = $utf8NoBom
 $global:OutputEncoding = $utf8NoBom
+$env:LANG = 'zh_CN.UTF-8'
+Remove-Item Env:LC_ALL, Env:LC_CTYPE -ErrorAction SilentlyContinue
 
 $profileFunctionsBefore = @{}
 Get-ChildItem Function:\ | ForEach-Object { $profileFunctionsBefore[$_.Name] = $_ }
