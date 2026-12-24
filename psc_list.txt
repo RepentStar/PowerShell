@@ -36,3 +36,4 @@ yazi: yazi
 zoxide: zoxide
 opencode: opencode
 rg: rg
+rustup: rustup
