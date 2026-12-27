@@ -6,15 +6,31 @@
 Register-ArgumentCompleter -CommandName onomedit, onomedit.exe, onomedit-cli, onomedit-cli.exe -ScriptBlock {
     param($wordToComplete, $commandAst, $cursorPosition)
 
-    [Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = [System.Text.Utf8Encoding]::new()
-
     # 已敲入的完成参数；不含正在补全的半截词，由 prevIdx 处理。
-    $tokens = $commandAst.CommandElements | ForEach-Object { $_.Extent.Text }
+    $tokens = @($commandAst.CommandElements | ForEach-Object { $_.Extent.Text })
+    # 值型选项判断：末位已是完成选项看末位；末位是正补的取值则看前一个。
+    $prevIdx = if ($tokens.Count -gt 1 -and $tokens[-1] -eq $wordToComplete -and $wordToComplete -ne '') {
+        $tokens.Count - 2
+    } else {
+        $tokens.Count - 1
+    }
     $cmds = 'completion config gui help history rename restore version'.Split(' ')
     # 仅当 $tokens[1] 完整命中已知子命令才视为子命令；否则视为第一级补全——
     # CommandElements 会把正在补全的半截词也算作元素，直接取 $tokens[1] 会让
     # 一级子命令补全失效。
-    $cmd = if ($tokens.Count -gt 1 -and $cmds -contains $tokens[1]) { $tokens[1] } else { '' }
+    $cmdIdx = 1
+    while ($cmdIdx -le $prevIdx -and $tokens[$cmdIdx] -eq '--debug') {
+        $cmdIdx++
+    }
+    $cmd = if ($cmdIdx -le $prevIdx -and $cmds -contains $tokens[$cmdIdx]) { $tokens[$cmdIdx] } else { '' }
+    $posArgs = @()
+    if ($cmd -ne '') {
+        for ($i = $cmdIdx + 1; $i -le $prevIdx; $i++) {
+            if ($tokens[$i] -ne '--debug') { $posArgs += $tokens[$i] }
+        }
+    }
+
+    $debugOpt = @{ name='--debug'; tip='启用调试日志' }
 
     # 子命令候选（带 tip）
     $commands = @(
@@ -75,16 +91,38 @@ Register-ArgumentCompleter -CommandName onomedit, onomedit.exe, onomedit-cli, on
         @{ name='--sort-by'; tip='重命名顺序' }
         @{ name='--exclude'; tip='排除的类型' }
         @{ name='--path-type'; tip='路径类型' }
+        $debugOpt
     )
 
-    # 值型选项判断：末位已是完成选项看末位；末位是正补的取值则看前一个。
-    $prevIdx = if ($tokens.Count -gt 1 -and $tokens[-1] -eq $wordToComplete -and $wordToComplete -ne '') {
-        $tokens.Count - 2
-    } else {
-        $tokens.Count - 1
-    }
     $last = if ($prevIdx -ge 0) { $tokens[$prevIdx] } else { '' }
-    if ($valueMap.ContainsKey($last)) {
+    if ($cmd -eq 'rename' -and -not $wordToComplete.StartsWith('-')) {
+        for ($i = $prevIdx; $i -gt $cmdIdx; $i--) {
+            if ($tokens[$i].StartsWith('-')) {
+                if ($tokens[$i] -eq '--exclude') { $last = '--exclude' }
+                break
+            }
+        }
+    }
+    if ($cmd -eq 'config' -and $posArgs.Count -gt 0 -and $posArgs[0] -eq 'set') {
+        if ($posArgs.Count -eq 1) {
+            if ($wordToComplete.StartsWith('-')) {
+                @($debugOpt) | Where-Object { $_.name -like "$wordToComplete*" } |
+                    ForEach-Object { [System.Management.Automation.CompletionResult]::new($_.name, $_.name, 'ParameterValue', $_.tip) }
+            } else {
+                'apply_rules auto_rules editor editor_alt editor_timeout enable_auto_rules enable_envvars exclude.dirs exclude.files exclude.hidden exclude.readonly exclude.symlinks exclude.system exit_after expand_subdirs language multi_tab open_editor path_type preview.diff preview.distance respect_gitignore safety.sanitize shell_props skip_confirmation sort_by sort_reverse subdirs_depth temp_dir version'.Split(' ') | Where-Object { $_ -like "$wordToComplete*" } |
+                    ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
+            }
+        } elseif ($posArgs.Count -eq 2 -and $posArgs[1] -eq 'language') {
+            @(@{ name='zh-CN'; tip='简体中文' }, @{ name='en-US'; tip='English' }, $debugOpt) |
+                Where-Object { $_.name -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_.name, $_.name, 'ParameterValue', $_.tip) }
+        } elseif ($wordToComplete.StartsWith('-')) {
+            @($debugOpt) | Where-Object { $_.name -like "$wordToComplete*" } |
+                ForEach-Object { [System.Management.Automation.CompletionResult]::new($_.name, $_.name, 'ParameterValue', $_.tip) }
+        }
+        return
+    }
+    if ($cmd -eq 'rename' -and $valueMap.ContainsKey($last) -and -not $wordToComplete.StartsWith('-')) {
         $valueMap[$last] | Where-Object { $_.name -like "$wordToComplete*" } |
             ForEach-Object { [System.Management.Automation.CompletionResult]::new($_.name, $_.name, 'ParameterValue', $_.tip) }
         return
@@ -92,25 +130,48 @@ Register-ArgumentCompleter -CommandName onomedit, onomedit.exe, onomedit-cli, on
 
     $candidates = @()
     switch ($cmd) {
-        ''           { $candidates = $commands }
+        ''           { $candidates = $commands + @($debugOpt) }
         'rename'     { $candidates = $renameOpts }
-        'restore'    { $candidates = @(@{ name='--all'; tip='恢复全部历史' }, @{ name='--partial'; tip='用编辑器筛选日志行' }, @{ name='--yes'; tip='跳过恢复确认' }) }
+        'restore'    { $candidates = @(@{ name='--all'; tip='恢复全部历史' }, @{ name='--partial'; tip='用编辑器筛选日志行' }, @{ name='--yes'; tip='跳过恢复确认' }, $debugOpt) }
         'history'    {
-            if ($tokens.Count -gt 2 -and $tokens[2] -eq 'clear') {
-                $candidates = @(@{ name='--yes'; tip='跳过清空确认' })
+            if ($posArgs.Count -gt 0 -and $posArgs[0] -eq 'clear') {
+                $candidates = @(@{ name='--yes'; tip='跳过清空确认' }, $debugOpt)
+            } elseif ($posArgs.Count -eq 0) {
+                $candidates = @(@{ name='--all'; tip='查看全部历史' }, @{ name='clear'; tip='清空历史' }, $debugOpt)
             } else {
-                $candidates = @(@{ name='--all'; tip='查看全部历史' }, @{ name='clear'; tip='清空历史' })
+                $candidates = @($debugOpt)
             }
         }
-        'config'     { $candidates = @(@{ name='set'; tip='设置配置项' }, @{ name='set-editor'; tip='设置编辑器' }, @{ name='reset'; tip='重置默认配置' }) }
-        'completion' { $candidates = @(
-            @{ name='bash'; tip='生成 bash 补全' }
-            @{ name='zsh'; tip='生成 zsh 补全' }
-            @{ name='pwsh'; tip='生成 pwsh 补全' }
-            @{ name='fish'; tip='生成 fish 补全' }
-            @{ name='psc'; tip='生成 psc 补全' }
-        ) }
-        'help'       { $candidates = $commands }
+        'config'     {
+            if ($posArgs.Count -eq 0) {
+                $candidates = @(@{ name='set'; tip='设置配置项' }, @{ name='set-editor'; tip='设置编辑器' }, @{ name='reset'; tip='重置默认配置' }, $debugOpt)
+            } elseif ($posArgs[0] -eq 'reset') {
+                $candidates = @($debugOpt)
+            }
+        }
+        'completion' {
+            if ($posArgs.Count -eq 0) {
+                $candidates = @(
+                    @{ name='bash'; tip='生成 bash 补全' }
+                    @{ name='zsh'; tip='生成 zsh 补全' }
+                    @{ name='pwsh'; tip='生成 pwsh 补全' }
+                    @{ name='fish'; tip='生成 fish 补全' }
+                    @{ name='psc'; tip='生成 psc 补全' }
+                    $debugOpt
+                )
+            } else {
+                $candidates = @($debugOpt)
+            }
+        }
+        'help'       {
+            if ($posArgs.Count -eq 0) {
+                $candidates = $commands + @($debugOpt)
+            } else {
+                $candidates = @($debugOpt)
+            }
+        }
+        'gui'        { $candidates = @($debugOpt) }
+        'version'    { $candidates = @($debugOpt) }
         default      { $candidates = @() }
     }
 
