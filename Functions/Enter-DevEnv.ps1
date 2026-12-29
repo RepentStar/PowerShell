@@ -20,5 +20,5 @@ function Enter-DevEnv {
     }
     Import-Module $devShellDll
     Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
-    Write-Host "MSVC dev environment loaded from $vsPath (x64)" -ForegroundColor Green
+    Write-Host "$($Gruvbox.Green)MSVC dev environment loaded from $vsPath (x64)$($Gruvbox.Reset)"
 }

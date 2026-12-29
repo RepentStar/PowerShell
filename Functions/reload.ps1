@@ -42,7 +42,7 @@ function reload {
     }
 
     if ($reloaded) {
-        Write-Host "Reloaded: $($reloaded -join ', ')" -ForegroundColor DarkGray
+        Write-Host "$($Gruvbox.Gray)Reloaded: $($reloaded -join ', ')$($Gruvbox.Reset)"
     }
-    Write-Host "Profile reloaded!" -ForegroundColor Green
+    Write-Host "$($Gruvbox.Green)$($Gruvbox.Bold)Profile reloaded!$($Gruvbox.Reset)"
 }

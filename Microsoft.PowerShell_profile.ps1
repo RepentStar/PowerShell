@@ -6,6 +6,9 @@ $global:OutputEncoding = $utf8NoBom
 $env:LANG = 'zh_CN.UTF-8'
 Remove-Item Env:LC_ALL, Env:LC_CTYPE -ErrorAction SilentlyContinue
 
+# Gruvbox output colors, shared with starship.toml and the nvim theme
+. (Join-Path $PSScriptRoot 'gruvbox.ps1')
+
 $profileFunctionsBefore = @{}
 Get-ChildItem Function:\ | ForEach-Object { $profileFunctionsBefore[$_.Name] = $_ }
 $profileAliasesBefore = @{}
@@ -123,7 +126,22 @@ if ($psReadLineAvailable) {
     }
     Set-PSReadLineKeyHandler -Key 'Ctrl+z' -Function Undo
     Set-PSReadLineOption -Colors @{
-        Parameter = '#98FB98'
+        Command                = $GruvboxHex.Aqua
+        Parameter              = $GruvboxHex.Fg4
+        String                 = $GruvboxHex.Green
+        Variable               = $GruvboxHex.Purple
+        Operator               = $GruvboxHex.Fg1
+        Number                 = $GruvboxHex.Purple
+        Member                 = $GruvboxHex.Fg1
+        Keyword                = $GruvboxHex.Red
+        Type                   = $GruvboxHex.Yellow
+        Comment                = $GruvboxHex.Gray
+        Default                = $GruvboxHex.Fg1
+        Emphasis               = $GruvboxHex.Orange
+        InlinePrediction       = $GruvboxHex.Gray
+        ListPrediction         = $GruvboxHex.Fg4
+        Selection              = $Gruvbox.Selection
+        ListPredictionSelected = $Gruvbox.Selection
     }
 }
 

@@ -100,13 +100,15 @@ function Get-GpuUsage {
         }
 
         $frame = @(
-            ('GPU usage by process and adapter (LUID/physical index) | {0:yyyy-MM-dd HH:mm:ss}' -f $timestamp)
+            ($Gruvbox.Aqua + $Gruvbox.Bold +
+                ('GPU usage by process and adapter (LUID/physical index) | {0:yyyy-MM-dd HH:mm:ss}' -f $timestamp) +
+                $Gruvbox.Reset)
             $processTable.Trim()
         )
         if ($nvidiaSmi) {
             $PSNativeCommandUseErrorActionPreference = $false
             $adapterTotals = & $nvidiaSmi.Source '--query-gpu=index,name,utilization.gpu,memory.used,memory.total' '--format=csv' 2>$null
-            $frame += '', 'NVIDIA adapter totals'
+            $frame += '', ($Gruvbox.Yellow + $Gruvbox.Bold + 'NVIDIA adapter totals' + $Gruvbox.Reset)
             if ($LASTEXITCODE -eq 0) {
                 $frame += $adapterTotals
             } else {
