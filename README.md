@@ -4,6 +4,16 @@
 
 `git clone https://github.com/RepentStar/PowerShell.git "$HOME\Documents\PowerShell"`
 
+## Starship 配置
+
+`starship.toml` 随本仓库同步。pwsh 启动时由 profile 自动设置 `STARSHIP_CONFIG` 指向仓库内的配置文件，无需额外操作。
+
+cmd 不经过 pwsh profile，新机需执行一次用户级环境变量设置（在 pwsh 中运行，重开终端后生效）：
+
+```powershell
+setx STARSHIP_CONFIG "$HOME\Documents\PowerShell\starship.toml"
+```
+
 ## 安装模块
 
 ```powershell

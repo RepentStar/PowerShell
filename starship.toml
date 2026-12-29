@@ -1,0 +1,126 @@
+# Gruvbox Soft · 3 · 复古实体边框
+# 呼应 nvim 的暖色复古风：实体方括号分段 + 右侧时间，橙色 ❯ 收尾
+# 语言段带语言名；SSH 时显示用户/主机；rebase/merge 显示 git_state；右侧 shell 指示
+
+add_newline = true
+command_timeout = 1000
+palette = 'gruvbox_soft'
+
+format = """
+$username\
+$hostname\
+$directory\
+$git_branch\
+$git_status\
+$git_state\
+$rust\
+$java\
+$python\
+$nodejs\
+$fill\
+$shell\
+$cmd_duration\
+$time\
+$line_break\
+$character"""
+
+[fill]
+symbol = ' '
+
+[directory]
+style = 'bold fg1'
+format = '[\[](fg:orange)[$path]($style)[\]](fg:orange) '
+truncation_length = 3
+truncation_symbol = '…/'
+
+[git_branch]
+symbol = ''
+style = 'fg1'
+format = '[\[](fg:aqua)[$symbol$branch]($style)[\]](fg:aqua) '
+
+[git_status]
+style = 'yellow'
+format = '([\[](fg:yellow)[$all_status$ahead_behind]($style)[\]](fg:yellow) )'
+
+[git_state]
+style = 'red bold'
+format = '([\[](fg:red)[$state( $progress_current/$progress_total)]($style)[\]](fg:red) )'
+
+[username]
+style_user = 'green bold'
+style_root = 'red bold'
+format = '[\[](fg:green)[$user]($style)[\]](fg:green) '
+
+[hostname]
+ssh_only = true
+style = 'yellow'
+format = '[\[](fg:yellow)[@$hostname]($style)[\]](fg:yellow) '
+
+[rust]
+symbol = ''
+style = 'orange'
+format = '[\[](fg:bg4)[${symbol}rust $version]($style)[\]](fg:bg4) '
+
+[java]
+symbol = ''
+style = 'red'
+format = '[\[](fg:bg4)[${symbol}java $version]($style)[\]](fg:bg4) '
+
+[python]
+symbol = ''
+style = 'yellow'
+format = '[\[](fg:bg4)[${symbol}python $version]($style)[\]](fg:bg4) '
+
+[nodejs]
+symbol = ''
+style = 'green'
+format = '[\[](fg:bg4)[${symbol}node $version]($style)[\]](fg:bg4) '
+
+[shell]
+disabled = false
+powershell_indicator = '󰨊'
+bash_indicator = '󰆍'
+style = 'blue bold'
+format = '[\[](fg:bg4)[$indicator]($style)[\]](fg:bg4) '
+
+[cmd_duration]
+min_time = 2000
+style = 'yellow'
+format = '[󰔛 $duration]($style) '
+
+[time]
+disabled = false
+time_format = '%H:%M'
+format = '[\[](fg:bg4)[$time](fg3)[\]](fg:bg4)'
+
+[character]
+success_symbol = '[❯](bold orange)'
+error_symbol = '[❯](bold red)'
+vimcmd_symbol = '[❮](bold purple)'
+
+[palettes.gruvbox_soft]
+bg0 = '#32302f'
+bg1 = '#3c3836'
+bg2 = '#504945'
+bg3 = '#665c54'
+bg4 = '#7c6f64'
+fg0 = '#fbf1c7'
+fg1 = '#ebdbb2'
+fg2 = '#d5c4a1'
+fg3 = '#bdae93'
+fg4 = '#a89984'
+gray = '#928374'
+red = '#fb4934'
+green = '#b8bb26'
+yellow = '#fabd2f'
+blue = '#83a598'
+purple = '#d3869b'
+aqua = '#8ec07c'
+orange = '#fe8019'
+red0 = '#cc241d'
+green0 = '#98971a'
+yellow0 = '#d79921'
+blue0 = '#458588'
+purple0 = '#b16286'
+aqua0 = '#689d6a'
+orange0 = '#d65d0e'

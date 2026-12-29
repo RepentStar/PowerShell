@@ -29,6 +29,9 @@ function ..   { Set-Location .. }
 function ...  { Set-Location ../.. }
 function .... { Set-Location ../../.. }
 
+# Starship config syncs with this repo; cmd relies on a user-level setx (see README).
+$env:STARSHIP_CONFIG = Join-Path $PSScriptRoot 'starship.toml'
+
 # starship / zoxide: dot-source cached init output instead of spawning the exe
 # twice per startup. Cache is keyed on the exe's LastWriteTimeUtc, so a tool
 # upgrade regenerates it automatically on the next launch.
