@@ -15,16 +15,19 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
     }
     # 已知子命令；只有完整命中才视为子命令。否则视为第一级补全——CommandElements
     # 会把正在补全的半截词也算作元素，直接取 $tokens[1] 会让一级子命令补全失效。
-    $cmds = 'completion config gui help history rename restore version'.Split(' ')
+    $cmds = 'completion config gui help history preset rename restore version'.Split(' ')
     $cmdIdx = 1
     while ($cmdIdx -le $prevIdx -and $tokens[$cmdIdx] -eq '--debug') {
         $cmdIdx++
     }
     $cmd = if ($cmdIdx -le $prevIdx -and $cmds -contains $tokens[$cmdIdx]) { $tokens[$cmdIdx] } else { '' }
     $posArgs = @()
+    $favorites = $false
     if ($cmd -ne '') {
         for ($i = $cmdIdx + 1; $i -le $prevIdx; $i++) {
-            if ($tokens[$i] -ne '--debug') { $posArgs += $tokens[$i] }
+            if ($tokens[$i] -eq '--debug') { continue }
+            if ($cmd -eq 'preset' -and $tokens[$i] -eq '--favorites') { $favorites = $true; continue }
+            $posArgs += $tokens[$i]
         }
     }
 
@@ -33,6 +36,7 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
         '--path-type' = 'full','name','stem','ext'
         '--sort-by'   = 'default','name','path','mtime','ctime','size'
         '--exclude'   = 'f','file','d','dir','l','link','r','readonly','h','hidden','s','system'
+        '--preset'    = 'space_to_hyphen_lower lowercase_ext url_decode fullwidth_to_halfwidth normalize_whitespace mtime_date_prefix seq_suffix taken_at_prefix taken_at_daily_seq parent_prefix seq_prefix normalize_separators'.Split(' ')
     }
 
     $last = if ($prevIdx -ge 0) { $tokens[$prevIdx] } else { '' }
@@ -53,12 +57,12 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
         } elseif ($wordToComplete.StartsWith('-')) {
             $configCandidates = @('--debug')
         }
-        $configCandidates | Where-Object { $_ -like "$wordToComplete*" } |
+        $configCandidates | Where-Object { $_.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) } |
             ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
         return
     }
-    if ($cmd -eq 'rename' -and $valueMap.ContainsKey($last) -and -not $wordToComplete.StartsWith('-')) {
-        $valueMap[$last] | Where-Object { $_ -like "$wordToComplete*" } |
+    if (($cmd -eq 'rename' -or ($cmd -eq 'preset' -and $last -eq '--preset')) -and $valueMap.ContainsKey($last) -and -not $wordToComplete.StartsWith('-')) {
+        $valueMap[$last] | Where-Object { $_.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) } |
             ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
         return
     }
@@ -68,7 +72,28 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
         '' { $candidates = $cmds + '--debug' }
         'rename' {
             $candidates = '--dry-run','--no-editor','--no-gitignore','--absolute','--multi-tab','--reverse','-r','--recursive',
-                '--timeout','--depth','--sort-by','--exclude','--path-type','--debug'
+                '--timeout','--depth','--sort-by','--exclude','--path-type','--preset','--debug'
+        }
+        'preset' {
+            if ($favorites) {
+                $candidates = @('--debug')
+                if ($posArgs.Count -eq 0) { $candidates += 'list' }
+            } elseif ($posArgs.Count -eq 0) {
+                $candidates = 'list','show','apply','save','favorite','delete','import','export','rollback','--favorites','--debug'
+            } else {
+                switch ($posArgs[0]) {
+                    'list'     { $candidates = '--favorites','--debug' }
+                    'show'     { $candidates = 'space_to_hyphen_lower lowercase_ext url_decode fullwidth_to_halfwidth normalize_whitespace mtime_date_prefix seq_suffix taken_at_prefix taken_at_daily_seq parent_prefix seq_prefix normalize_separators'.Split(' ') + @('--debug') }
+                    'apply'    { $candidates = 'space_to_hyphen_lower lowercase_ext url_decode fullwidth_to_halfwidth normalize_whitespace mtime_date_prefix seq_suffix taken_at_prefix taken_at_daily_seq parent_prefix seq_prefix normalize_separators'.Split(' ') + @('--replace','--debug') }
+                    'save'     { $candidates = '--description','--favorite','--enabled-only','--overwrite','--debug' }
+                    'favorite' { $candidates = 'space_to_hyphen_lower lowercase_ext url_decode fullwidth_to_halfwidth normalize_whitespace mtime_date_prefix seq_suffix taken_at_prefix taken_at_daily_seq parent_prefix seq_prefix normalize_separators'.Split(' ') + @('--off','--debug') }
+                    'delete'   { $candidates = '--yes','--debug' }
+                    'import'   { $candidates = @('--debug') }
+                    'export'   { $candidates = '--preset','--debug' }
+                    'rollback' { $candidates = '--yes','--debug' }
+                    default    { $candidates = @('--debug') }
+                }
+            }
         }
         'restore' { $candidates = '--all','--partial','--yes','--debug' }
         'history' {
@@ -85,7 +110,7 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
             else { $candidates = @('--debug') }
         }
         'help' {
-            if ($posArgs.Count -eq 0) { $candidates = 'completion config gui help history rename restore version'.Split(' ') + '--debug' }
+            if ($posArgs.Count -eq 0) { $candidates = 'completion config gui help history preset rename restore version'.Split(' ') + '--debug' }
             else { $candidates = @('--debug') }
         }
         'gui'     { $candidates = @('--debug') }
@@ -93,6 +118,6 @@ Register-ArgumentCompleter -Native -CommandName onomedit, onomedit.exe, onomedit
         default   { $candidates = @() }
     }
   
-    $candidates | Where-Object { $_ -like "$wordToComplete*" } |
+    $candidates | Where-Object { $_.StartsWith($wordToComplete, [System.StringComparison]::OrdinalIgnoreCase) } |
         ForEach-Object { [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_) }
 }
